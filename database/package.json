@@ -14,13 +14,14 @@
     "pg:local": "tsx src/local-pg-server.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.19.3"
+    "@prisma/client": "^6.19.3",
+    "prisma": "^6.19.3",
+    "trusthire-monorepo": "file:..",
+    "typescript": "^5.7.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
     "@electric-sql/pglite-socket": "^0.0.19",
-    "prisma": "^6.19.3",
-    "tsx": "^4.19.3",
-    "typescript": "^5.7.3"
+    "tsx": "^4.19.3"
   }
 }
