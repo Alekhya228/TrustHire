@@ -1,15 +1,35 @@
+databases:
+  - name: trusthire-db
+    databaseName: trusthire
+    user: trusthire
+    plan: free
+
 services:
   - type: web
     name: trusthire-api
     runtime: node
+    plan: free
     rootDir: .
+    healthCheckPath: /api/health
     buildCommand: cd database && npm ci && npx prisma generate --schema=./prisma/schema.prisma && npm run build && cd ../backend && npm ci && npm run build
-    startCommand: cd backend && npm run start
+    startCommand: cd database && npx prisma migrate deploy --schema=./prisma/schema.prisma && cd ../backend && npm run start
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: trusthire-db
+          property: connectionString
+      - key: FRONTEND_URL
+        fromService:
+          type: web
+          name: trusthire-web
+          property: host
+      - key: CORS_ORIGINS
+        fromService:
+          type: web
+          name: trusthire-web
+          property: host
       - key: FIREBASE_PROJECT_ID
         sync: false
       - key: FIREBASE_CLIENT_EMAIL
@@ -22,5 +42,33 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: CORS_ORIGINS
+
+  - type: web
+    name: trusthire-web
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: cd frontend && npm ci && npm run build
+    startCommand: cd frontend && npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: trusthire-api
+          property: host
+      - key: NEXT_PUBLIC_ENABLE_LOCAL_AUTH_MODE
+        value: "false"
+      - key: NEXT_PUBLIC_FIREBASE_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: NEXT_PUBLIC_FIREBASE_APP_ID
         sync: false

@@ -1,5 +1,10 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
+function resolveApiBaseUrl(): string {
+  const raw = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').trim().replace(/\/+$/, '');
+  const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withProto.endsWith('/api') ? withProto : `${withProto}/api`;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export interface ApiEnvelope<T> {
   success: boolean;

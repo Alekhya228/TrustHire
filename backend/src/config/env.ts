@@ -7,14 +7,20 @@ dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProduction = nodeEnv === 'production';
 
+function normalizeOrigin(val: string): string {
+  const trimmed = val.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
 export const env = {
   nodeEnv,
   isProduction,
   port: Number(process.env.PORT || 4000),
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
+  frontendUrl: normalizeOrigin(process.env.FRONTEND_URL || 'http://localhost:3000'),
   corsOrigins: (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || 'http://localhost:3000')
     .split(',')
-    .map((o) => o.trim())
+    .map(normalizeOrigin)
     .filter(Boolean),
   databaseUrl: process.env.DATABASE_URL || '',
   firebase: {
