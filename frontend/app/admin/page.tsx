@@ -64,19 +64,81 @@ interface AdminDashboardData {
   };
 }
 
+interface AdminCompanyVerification {
+  id: string;
+  status: string;
+  officialEmailUsed: string;
+  domainProofNotes?: string | null;
+  company: { name: string };
+}
+
+interface AdminRecruiterVerification {
+  id: string;
+  status: string;
+  notes?: string | null;
+  recruiter: { fullName: string; position: string; professionalEmail: string };
+}
+
+interface AdminReportRow {
+  id: string;
+  reportCode: string;
+  companyNameReported: string;
+  category: string;
+  status: string;
+  description: string;
+  _count: { evidenceFiles: number };
+}
+
+interface AdminOpportunityRow {
+  id: string;
+  title: string;
+  companyNameSnapshot: string;
+  moderationStatus: string;
+  submittedBy: { fullName: string };
+}
+
+interface AdminUserRow {
+  id: string;
+  fullName: string;
+  email: string;
+  role: string;
+  accountStatus: string;
+}
+
+interface AdminFraudRuleRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  weight: number;
+  isActive: boolean;
+}
+
+interface AdminAuditLogRow {
+  id: string;
+  action: string;
+  resourceType: string;
+  actorRole?: string | null;
+  createdAt: string;
+  actor?: { fullName: string } | null;
+}
+
 export default function AdminDashboardPage() {
   const { user, loading: authLoading } = useAuth();
   const [tab, setTab] = useState<TabKey>('overview');
   const [dashboard, setDashboard] = useState<AdminDashboardData | null>(null);
   const [verifications, setVerifications] = useState<{
-    companyVerifications: any[];
-    recruiterVerifications: any[];
+    companyVerifications: AdminCompanyVerification[];
+    recruiterVerifications: AdminRecruiterVerification[];
   } | null>(null);
-  const [reports, setReports] = useState<any[]>([]);
-  const [opportunities, setOpportunities] = useState<any[]>([]);
-  const [usersList, setUsersList] = useState<any[]>([]);
-  const [rules, setRules] = useState<any[]>([]);
-  const [auditData, setAuditData] = useState<{ auditLogs: any[]; adminActions: any[] } | null>(null);
+  const [reports, setReports] = useState<AdminReportRow[]>([]);
+  const [opportunities, setOpportunities] = useState<AdminOpportunityRow[]>([]);
+  const [usersList, setUsersList] = useState<AdminUserRow[]>([]);
+  const [rules, setRules] = useState<AdminFraudRuleRow[]>([]);
+  const [auditData, setAuditData] = useState<{
+    auditLogs: AdminAuditLogRow[];
+    adminActions: unknown[];
+  } | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; msg: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -95,13 +157,16 @@ export default function AdminDashboardPage() {
     try {
       const [dashRes, verifRes, repRes, oppRes, usrRes, audRes] = await Promise.all([
         apiRequest<AdminDashboardData>('/admin/dashboard'),
-        apiRequest<{ companyVerifications: any[]; recruiterVerifications: any[] }>(
-          '/admin/verifications'
+        apiRequest<{
+          companyVerifications: AdminCompanyVerification[];
+          recruiterVerifications: AdminRecruiterVerification[];
+        }>('/admin/verifications'),
+        apiRequest<AdminReportRow[]>('/admin/reports'),
+        apiRequest<AdminOpportunityRow[]>('/admin/opportunities'),
+        apiRequest<AdminUserRow[]>('/admin/users'),
+        apiRequest<{ auditLogs: AdminAuditLogRow[]; adminActions: unknown[] }>(
+          '/admin/audit-logs'
         ),
-        apiRequest<any[]>('/admin/reports'),
-        apiRequest<any[]>('/admin/opportunities'),
-        apiRequest<any[]>('/admin/users'),
-        apiRequest<{ auditLogs: any[]; adminActions: any[] }>('/admin/audit-logs'),
       ]);
       setDashboard(dashRes.data);
       setVerifications(verifRes.data);
@@ -111,7 +176,7 @@ export default function AdminDashboardPage() {
       setAuditData(audRes.data);
 
       if (user?.role === 'SUPER_ADMIN') {
-        const rulesRes = await apiRequest<any[]>('/admin/rules');
+        const rulesRes = await apiRequest<AdminFraudRuleRow[]>('/admin/rules');
         setRules(rulesRes.data);
       }
     } catch (err) {
@@ -536,7 +601,12 @@ export default function AdminDashboardPage() {
             <form onSubmit={handleIssueWarning} className="mt-4 space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Input placeholder="Warning Title *" value={warnTitle} onChange={(e) => setWarnTitle(e.target.value)} required />
-                <Select value={warnSeverity} onChange={(e) => setWarnSeverity(e.target.value as any)}>
+                <Select
+                  value={warnSeverity}
+                  onChange={(e) =>
+                    setWarnSeverity(e.target.value as 'ADVISORY' | 'CAUTION' | 'HIGH_ALERT')
+                  }
+                >
                   <option value="ADVISORY">Advisory</option>
                   <option value="CAUTION">Caution</option>
                   <option value="HIGH_ALERT">High Alert</option>

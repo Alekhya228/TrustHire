@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextFunction, Request, Response } from 'express';
 import { prisma, NotificationType, UserRole } from '@trusthire/database';
 import { AuthenticatedRequest } from '../middleware/auth.middleware';
@@ -143,7 +144,7 @@ export async function issueDevBoundaryToken(req: Request, res: Response, next: N
 
     const uid = existingUser
       ? existingUser.firebaseUid
-      : `dev-uid-${Buffer.from(normalizedEmail).toString('hex').slice(0, 16)}`;
+      : `dev-uid-${crypto.createHash('sha256').update(normalizedEmail).digest('hex').slice(0, 20)}`;
 
     const token = issueLocalDevToken({
       uid,
