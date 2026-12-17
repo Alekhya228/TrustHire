@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js / Build outputs
+frontend/.next/
+frontend/out/
+frontend/build/
+backend/dist/
+database/dist/
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+frontend/.env.local
+backend/.env
+database/.env
+
+# Local dev database & private uploads (never commit evidence!)
+.trusthire-dev-pg/
+backend/private-uploads/
+*.log
+npm-debug.log*
+
+# Testing artifacts
+frontend/playwright-report/
+frontend/test-results/
+coverage/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

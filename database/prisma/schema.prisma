@@ -1,0 +1,651 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  JOB_SEEKER
+  RECRUITER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum VerificationStatus {
+  NOT_VERIFIED
+  VERIFICATION_PENDING
+  VERIFIED
+  REJECTED
+  SUSPENDED
+  REVERIFICATION_REQUIRED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  INTERNSHIP
+  CAMPUS_PLACEMENT
+  FREELANCE
+  CONTRACT
+}
+
+enum ModerationStatus {
+  PENDING_REVIEW
+  UNDER_REVIEW
+  APPROVED
+  FLAGGED
+  REJECTED
+  ARCHIVED
+}
+
+enum RiskCategory {
+  LOW_RISK
+  MODERATE_RISK
+  HIGH_RISK
+  CRITICAL_RISK
+}
+
+enum FraudReportCategory {
+  FAKE_INTERNSHIP
+  FAKE_JOB_ADVERTISEMENT
+  REGISTRATION_FEE_SCAM
+  TRAINING_FEE_SCAM
+  IMPERSONATED_COMPANY
+  FAKE_HR_RECRUITER
+  SUSPICIOUS_INTERVIEW_INVITATION
+  SENSITIVE_INFO_REQUEST
+  FAKE_OFFER_LETTER
+  MISLEADING_SALARY
+  OTHER_RECRUITMENT_FRAUD
+}
+
+enum ReportStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  ADDITIONAL_INFO_REQUIRED
+  INVESTIGATING
+  CONFIRMED_VIOLATION
+  UNSUBSTANTIATED
+  RESOLVED
+  REJECTED
+}
+
+enum ReportPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum EvidenceType {
+  SCREENSHOT
+  EMAIL_EVIDENCE
+  OFFER_LETTER
+  PAYMENT_RECEIPT
+  OTHER
+}
+
+enum CommentVisibility {
+  INTERNAL_ADMIN
+  REPORTER_AND_ADMIN
+  PUBLIC_MODERATED
+}
+
+enum WarningSeverity {
+  ADVISORY
+  CAUTION
+  HIGH_ALERT
+}
+
+enum WarningStatus {
+  ACTIVE
+  APPEALED
+  RESOLVED
+  RETRACTED
+}
+
+enum NotificationType {
+  REGISTRATION_SUCCESS
+  VERIFICATION_SUBMITTED
+  VERIFICATION_UPDATED
+  REPORT_SUBMITTED
+  REPORT_STATUS_UPDATED
+  ADDITIONAL_EVIDENCE_REQUESTED
+  LISTING_MODERATION_UPDATED
+  SECURITY_ALERT
+}
+
+enum AdminActionType {
+  APPROVE_COMPANY_VERIFICATION
+  REJECT_COMPANY_VERIFICATION
+  SUSPEND_COMPANY
+  REQUEST_COMPANY_REVERIFICATION
+  APPROVE_RECRUITER_VERIFICATION
+  REJECT_RECRUITER_VERIFICATION
+  APPROVE_OPPORTUNITY
+  FLAG_OPPORTUNITY
+  REJECT_OPPORTUNITY
+  UPDATE_REPORT_STATUS
+  ESCALATE_REPORT
+  ISSUE_PUBLIC_WARNING
+  UPDATE_WARNING
+  SUSPEND_USER
+  REACTIVATE_USER
+  UPDATE_USER_ROLE
+  UPDATE_FRAUD_RULE
+  UPDATE_PLATFORM_SETTING
+}
+
+// ============================================================================
+// MODELS
+// ============================================================================
+
+model User {
+  id            String        @id @default(uuid())
+  firebaseUid   String        @unique
+  email         String        @unique
+  fullName      String
+  role          UserRole      @default(JOB_SEEKER)
+  accountStatus AccountStatus @default(ACTIVE)
+  emailVerified Boolean       @default(false)
+  lastLoginAt   DateTime?
+  deletedAt     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  profile                   UserProfile?
+  recruiterProfile          RecruiterProfile?
+  submittedCompanyVerifs    CompanyVerification[]   @relation("SubmittedCompanyVerifications")
+  reviewedCompanyVerifs     CompanyVerification[]   @relation("ReviewedCompanyVerifications")
+  reviewedRecruiterVerifs   RecruiterVerification[] @relation("ReviewedRecruiterVerifications")
+  submittedOpportunities    JobOpportunity[]        @relation("SubmittedOpportunities")
+  fraudReports              FraudReport[]           @relation("ReporterReports")
+  assignedReports           FraudReport[]           @relation("AssignedAdminReports")
+  uploadedEvidence          ReportEvidence[]
+  reportComments            ReportComment[]
+  savedOpportunities        SavedOpportunity[]
+  issuedWarnings            CommunityWarning[]      @relation("IssuedWarnings")
+  notifications             Notification[]
+  adminActions              AdminAction[]
+  auditLogs                 AuditLog[]
+  updatedRules              FraudRule[]
+  updatedPlatformSettings   PlatformSetting[]
+
+  @@index([role])
+  @@index([accountStatus])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model UserProfile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  phone               String?
+  location            String?
+  universityOrOrg     String?
+  headline            String?
+  bio                 String?
+  linkedinUrl         String?
+  avatarUrl           String?
+  preferredIndustries String[] @default([])
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Company {
+  id                  String             @id @default(uuid())
+  name                String
+  slug                String             @unique
+  officialWebsite     String?
+  businessEmailDomain String?
+  industry            String
+  location            String
+  headquarters        String?
+  companySize         String?
+  description         String
+  registrationNumber  String?
+  verificationStatus  VerificationStatus @default(NOT_VERIFIED)
+  lastVerifiedAt      DateTime?
+  deletedAt           DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  verifications       CompanyVerification[]
+  recruiters          RecruiterProfile[]
+  recruiterVerifs     RecruiterVerification[]
+  opportunities       JobOpportunity[]
+  fraudReports        FraudReport[]
+  communityWarnings   CommunityWarning[]
+
+  @@index([name])
+  @@index([businessEmailDomain])
+  @@index([industry])
+  @@index([location])
+  @@index([verificationStatus])
+  @@index([deletedAt])
+  @@map("companies")
+}
+
+model CompanyVerification {
+  id                    String             @id @default(uuid())
+  companyId             String
+  submittedByUserId     String
+  status                VerificationStatus @default(VERIFICATION_PENDING)
+  registrationDocUrl    String?
+  registrationDocKey    String?
+  domainProofNotes      String?
+  officialEmailUsed     String
+  reviewerId            String?
+  reviewerNotes         String?
+  rejectionReason       String?
+  reviewedAt            DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  company     Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  submittedBy User          @relation("SubmittedCompanyVerifications", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  reviewer    User?         @relation("ReviewedCompanyVerifications", fields: [reviewerId], references: [id], onDelete: SetNull)
+  adminActions AdminAction[]
+
+  @@index([companyId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("company_verifications")
+}
+
+model RecruiterProfile {
+  id                         String             @id @default(uuid())
+  userId                     String             @unique
+  companyId                  String?
+  fullName                   String
+  professionalEmail          String
+  position                   String
+  department                 String?
+  linkedinUrl                String?
+  phone                      String?
+  bio                        String?
+  identityVerificationStatus VerificationStatus @default(NOT_VERIFIED)
+  companyAssociationStatus   VerificationStatus @default(NOT_VERIFIED)
+  deletedAt                  DateTime?
+  createdAt                  DateTime           @default(now())
+  updatedAt                  DateTime           @updatedAt
+
+  user              User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company           Company?                @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  verifications     RecruiterVerification[]
+  opportunities     JobOpportunity[]
+  fraudReports      FraudReport[]
+  communityWarnings CommunityWarning[]
+
+  @@index([companyId])
+  @@index([professionalEmail])
+  @@index([identityVerificationStatus])
+  @@index([companyAssociationStatus])
+  @@index([deletedAt])
+  @@map("recruiter_profiles")
+}
+
+model RecruiterVerification {
+  id                 String             @id @default(uuid())
+  recruiterId        String
+  companyId          String?
+  status             VerificationStatus @default(VERIFICATION_PENDING)
+  employmentProofUrl String?
+  employmentProofKey String?
+  identityDocUrl     String?
+  identityDocKey     String?
+  workEmailVerified  Boolean            @default(false)
+  notes              String?
+  reviewerId         String?
+  reviewerNotes      String?
+  rejectionReason    String?
+  reviewedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  recruiter    RecruiterProfile @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  company      Company?         @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  reviewer     User?            @relation("ReviewedRecruiterVerifications", fields: [reviewerId], references: [id], onDelete: SetNull)
+  adminActions AdminAction[]
+
+  @@index([recruiterId])
+  @@index([companyId])
+  @@index([status])
+  @@map("recruiter_verifications")
+}
+
+model JobOpportunity {
+  id                     String           @id @default(uuid())
+  title                  String
+  slug                   String           @unique
+  companyId              String?
+  submittedByUserId      String
+  recruiterId            String?
+  companyNameSnapshot    String
+  companyWebsiteSnapshot String?
+  recruiterNameSnapshot  String?
+  recruiterEmailSnapshot String?
+  description            String
+  employmentType         EmploymentType
+  location               String
+  isRemote               Boolean          @default(false)
+  salaryOrStipend        String?
+  applicationUrl         String?
+  advertisementSource    String
+  requiredDocuments      String?
+  asksRegistrationFee    Boolean          @default(false)
+  registrationFeeAmount  String?
+  contactDetails         String?
+  moderationStatus       ModerationStatus @default(PENDING_REVIEW)
+  moderationNotes        String?
+  duplicateHash          String
+  viewCount              Int              @default(0)
+  lastReviewedAt         DateTime?
+  deletedAt              DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+
+  company           Company?                    @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  submittedBy       User                        @relation("SubmittedOpportunities", fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  recruiter         RecruiterProfile?           @relation(fields: [recruiterId], references: [id], onDelete: SetNull)
+  riskAssessments   OpportunityRiskAssessment[]
+  fraudReports      FraudReport[]
+  savedByUsers      SavedOpportunity[]
+  communityWarnings CommunityWarning[]
+
+  @@index([title])
+  @@index([companyNameSnapshot])
+  @@index([recruiterEmailSnapshot])
+  @@index([companyId])
+  @@index([recruiterId])
+  @@index([employmentType])
+  @@index([moderationStatus])
+  @@index([duplicateHash])
+  @@index([deletedAt])
+  @@map("job_opportunities")
+}
+
+model OpportunityRiskAssessment {
+  id                 String       @id @default(uuid())
+  opportunityId      String
+  riskScore          Int
+  riskCategory       RiskCategory
+  indicators         Json
+  explanations       Json
+  suggestedNextSteps Json
+  engineVersion      String       @default("rule-engine-v1")
+  assessmentType     String       @default("RULE_BASED_PRELIMINARY")
+  disclaimer         String
+  assessedAt         DateTime     @default(now())
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  opportunity JobOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([opportunityId])
+  @@index([riskCategory])
+  @@index([assessedAt])
+  @@map("opportunity_risk_assessments")
+}
+
+model FraudReport {
+  id                       String              @id @default(uuid())
+  reportCode               String              @unique
+  reporterId               String
+  companyId                String?
+  recruiterId              String?
+  opportunityId            String?
+  category                 FraudReportCategory
+  companyNameReported      String
+  recruiterDetailsReported String?
+  advertisementUrl         String?
+  description              String
+  incidentDate             DateTime
+  status                   ReportStatus        @default(SUBMITTED)
+  priority                 ReportPriority      @default(MEDIUM)
+  duplicateHash            String?
+  duplicateOfReportId      String?
+  assignedAdminId          String?
+  resolutionSummary        String?
+  isPublicSummaryApproved  Boolean             @default(false)
+  deletedAt                DateTime?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  reporter          User               @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Restrict)
+  company           Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  recruiter         RecruiterProfile?  @relation(fields: [recruiterId], references: [id], onDelete: SetNull)
+  opportunity       JobOpportunity?    @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  assignedAdmin     User?              @relation("AssignedAdminReports", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  duplicateOfReport FraudReport?       @relation("DuplicateReports", fields: [duplicateOfReportId], references: [id], onDelete: SetNull)
+  duplicates        FraudReport[]      @relation("DuplicateReports")
+  evidenceFiles     ReportEvidence[]
+  comments          ReportComment[]
+  communityWarnings CommunityWarning[]
+  adminActions      AdminAction[]
+
+  @@index([reporterId])
+  @@index([companyId])
+  @@index([recruiterId])
+  @@index([opportunityId])
+  @@index([category])
+  @@index([status])
+  @@index([duplicateHash])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("fraud_reports")
+}
+
+model ReportEvidence {
+  id               String       @id @default(uuid())
+  reportId         String
+  uploadedByUserId String
+  evidenceType     EvidenceType
+  originalFileName String
+  mimeType         String
+  fileSizeBytes    Int
+  storageProvider  String       @default("LOCAL_PRIVATE")
+  storageKey       String
+  secureUrl        String?
+  sha256Hash       String
+  isSensitive      Boolean      @default(true)
+  accessRestricted Boolean      @default(true)
+  reviewNotes      String?
+  createdAt        DateTime     @default(now())
+
+  report     FraudReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  uploadedBy User        @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([uploadedByUserId])
+  @@index([sha256Hash])
+  @@map("report_evidence")
+}
+
+model ReportComment {
+  id           String            @id @default(uuid())
+  reportId     String
+  authorId     String
+  visibility   CommentVisibility @default(REPORTER_AND_ADMIN)
+  content      String
+  isAppealNote Boolean           @default(false)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  report FraudReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  author User        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([visibility])
+  @@index([createdAt])
+  @@map("report_comments")
+}
+
+model SavedOpportunity {
+  id            String   @id @default(uuid())
+  userId        String
+  opportunityId String
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity JobOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, opportunityId])
+  @@index([userId])
+  @@map("saved_opportunities")
+}
+
+model CommunityWarning {
+  id              String          @id @default(uuid())
+  title           String
+  slug            String          @unique
+  summary         String
+  warningType     String
+  severity        WarningSeverity @default(CAUTION)
+  companyId       String?
+  recruiterId     String?
+  opportunityId   String?
+  sourceReportId  String?
+  issuedByAdminId String
+  evidenceSummary String
+  status          WarningStatus   @default(ACTIVE)
+  publishedAt     DateTime        @default(now())
+  expiresAt       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  company      Company?          @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  recruiter    RecruiterProfile? @relation(fields: [recruiterId], references: [id], onDelete: SetNull)
+  opportunity  JobOpportunity?   @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  sourceReport FraudReport?      @relation(fields: [sourceReportId], references: [id], onDelete: SetNull)
+  issuedBy     User              @relation("IssuedWarnings", fields: [issuedByAdminId], references: [id], onDelete: Restrict)
+  adminActions AdminAction[]
+
+  @@index([status])
+  @@index([severity])
+  @@index([companyId])
+  @@index([publishedAt])
+  @@map("community_warnings")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  linkUrl   String?
+  metadata  Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model AdminAction {
+  id                      String          @id @default(uuid())
+  adminId                 String
+  actionType              AdminActionType
+  targetType              String
+  targetId                String
+  previousState           Json?
+  newState                Json?
+  notes                   String?
+  evidenceReviewed        Boolean         @default(false)
+  reportId                String?
+  companyVerificationId   String?
+  recruiterVerificationId String?
+  warningId               String?
+  createdAt               DateTime        @default(now())
+
+  admin                 User                   @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  report                FraudReport?           @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  companyVerification   CompanyVerification?   @relation(fields: [companyVerificationId], references: [id], onDelete: SetNull)
+  recruiterVerification RecruiterVerification? @relation(fields: [recruiterVerificationId], references: [id], onDelete: SetNull)
+  warning               CommunityWarning?      @relation(fields: [warningId], references: [id], onDelete: SetNull)
+
+  @@index([adminId])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("admin_actions")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  actorUserId  String?
+  actorRole    String?
+  action       String
+  resourceType String
+  resourceId   String?
+  ipAddress    String?
+  userAgent    String?
+  requestId    String?
+  statusCode   Int?
+  details      Json?
+  createdAt    DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId])
+  @@index([resourceType])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model FraudRule {
+  id                String       @id @default(uuid())
+  code              String       @unique
+  name              String
+  description       String
+  category          String
+  patternOrKeywords Json
+  weight            Int
+  severity          RiskCategory
+  isActive          Boolean      @default(true)
+  updatedById       String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([isActive])
+  @@map("fraud_rules")
+}
+
+model PlatformSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       Json
+  description String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("platform_settings")
+}

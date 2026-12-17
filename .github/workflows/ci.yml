@@ -1,0 +1,38 @@
+name: TrustHire CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Database & Generate Prisma
+        working-directory: database
+        run: |
+          npm ci
+          npx prisma generate --schema=./prisma/schema.prisma
+          npm run build
+
+      - name: Typecheck & Build Backend
+        working-directory: backend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+
+      - name: Build Frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api
+        run: |
+          npm ci
+          npm run build
