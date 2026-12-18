@@ -142,9 +142,9 @@ export function AlertBanner({
   return (
     <div className={cn('flex items-start gap-3 rounded-xl border p-3.5 text-sm', styles.wrap, className)}>
       <div className="mt-0.5">{styles.icon}</div>
-      <div className="space-y-0.5">
+      <div className="min-w-0 flex-1 space-y-0.5">
         {title ? <p className="font-semibold">{title}</p> : null}
-        <p className="text-xs leading-relaxed opacity-90 sm:text-sm">{message}</p>
+        <p className="break-words text-xs leading-relaxed opacity-90 sm:text-sm">{message}</p>
       </div>
     </div>
   );

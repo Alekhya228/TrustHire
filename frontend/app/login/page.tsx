@@ -28,7 +28,14 @@ const SEEDED_DEV_ACCOUNTS = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const { loginWithEmail, loginWithGoogle, loginLocalDevBoundary, authProviderMode } = useAuth();
+  const {
+    loginWithEmail,
+    loginWithGoogle,
+    loginLocalDevBoundary,
+    authProviderMode,
+    authStatusError,
+    refreshAuthStatus,
+  } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -93,6 +100,7 @@ export default function LoginPage() {
 
   const isBoundary = !isFirebaseClientConfigured && authProviderMode === 'evaluation-boundary';
   const isUnconfigured = !isFirebaseClientConfigured && authProviderMode === 'unconfigured';
+  const isUnreachable = !isFirebaseClientConfigured && authProviderMode === 'unreachable';
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-14rem)] max-w-md flex-col justify-center px-4 py-12">
@@ -108,6 +116,27 @@ export default function LoginPage() {
         </div>
 
         {error ? <AlertBanner tone="error" message={error} className="mt-5" /> : null}
+
+        {isUnreachable ? (
+          <div className="mt-4 space-y-2">
+            <AlertBanner
+              tone="error"
+              title="Connecting to TrustHire API..."
+              message={
+                authStatusError ||
+                'API service is waking up or BACKEND_API_URL is not pointing to your Render API.'
+              }
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={() => refreshAuthStatus()}
+            >
+              Retry API Connection
+            </Button>
+          </div>
+        ) : null}
 
         {isBoundary ? (
           <AlertBanner

@@ -31,8 +31,11 @@ export const isFirebaseAdminConfigured = Boolean(
 );
 
 const boundaryRequested =
-  (!isProduction && process.env.ENABLE_LOCAL_AUTH_MODE === 'true') ||
-  process.env.ENABLE_EVALUATION_AUTH_BOUNDARY === 'true';
+  process.env.ENABLE_EVALUATION_AUTH_BOUNDARY === 'false'
+    ? false
+    : !isProduction
+    ? process.env.ENABLE_LOCAL_AUTH_MODE !== 'false'
+    : true;
 
 // Derive a stable fallback secret only when explicit boundary mode is active without Firebase
 const boundarySecret =

@@ -70,8 +70,7 @@ async function proxyRequest(
         success: false,
         error: {
           code: 'BACKEND_UNREACHABLE',
-          message:
-            'Unable to reach the TrustHire API server. If hosted on Render free tier, the API service may be waking up—please retry in a few seconds.',
+          message: `Unable to reach TrustHire API (${backendBase}). If hosted on Render free tier, the API may be waking up—please retry in 15 seconds or verify BACKEND_API_URL.`,
           details: err instanceof Error ? [{ path: 'proxy', message: err.message }] : [],
         },
       },

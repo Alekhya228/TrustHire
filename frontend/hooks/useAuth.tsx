@@ -24,7 +24,9 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   unreadNotifications: number;
-  authProviderMode: 'firebase' | 'evaluation-boundary' | 'unconfigured';
+  authProviderMode: 'firebase' | 'evaluation-boundary' | 'unconfigured' | 'unreachable';
+  authStatusError: string | null;
+  refreshAuthStatus: () => Promise<void>;
   refreshUser: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<AuthUser>;
@@ -53,8 +55,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [localDevToken, setLocalDevToken] = useState<string | null>(null);
+  const [authStatusError, setAuthStatusError] = useState<string | null>(null);
   const [authProviderMode, setAuthProviderMode] = useState<
-    'firebase' | 'evaluation-boundary' | 'unconfigured'
+    'firebase' | 'evaluation-boundary' | 'unconfigured' | 'unreachable'
   >(
     isFirebaseClientConfigured
       ? 'firebase'
@@ -113,6 +116,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [getToken, refreshNotifications]);
 
+  const refreshAuthStatus = useCallback(async () => {
+    setAuthStatusError(null);
+    try {
+      const statusRes = await apiRequest<{
+        firebaseAdminConfigured: boolean;
+        localDevBoundaryEnabled: boolean;
+        authMode: 'firebase' | 'evaluation-boundary' | 'unconfigured';
+      }>('/auth/status');
+
+      const mode = statusRes.data.localDevBoundaryEnabled
+        ? 'evaluation-boundary'
+        : statusRes.data.firebaseAdminConfigured
+        ? 'firebase'
+        : 'unconfigured';
+      setAuthProviderMode(mode);
+
+      const saved =
+        typeof window !== 'undefined' ? sessionStorage.getItem('trusthire_dev_token') : null;
+      if (saved && mode === 'evaluation-boundary') {
+        setLocalDevToken(saved);
+        const meRes = await apiRequest<AuthUser>('/auth/me', { tokenOverride: saved });
+        setUser(meRes.data);
+        await refreshNotifications();
+      }
+    } catch (err) {
+      setAuthProviderMode('unreachable');
+      setAuthStatusError(err instanceof Error ? err.message : 'Unable to reach TrustHire API.');
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('trusthire_dev_token');
+      }
+      setUser(null);
+    }
+  }, [refreshNotifications]);
+
   useEffect(() => {
     const auth = getFirebaseAuth();
     if (auth) {
@@ -139,33 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     const initBoundary = async () => {
       try {
-        const statusRes = await apiRequest<{
-          firebaseAdminConfigured: boolean;
-          localDevBoundaryEnabled: boolean;
-          authMode: 'firebase' | 'evaluation-boundary' | 'unconfigured';
-        }>('/auth/status');
-        if (!active) return;
-        const mode = statusRes.data.localDevBoundaryEnabled
-          ? 'evaluation-boundary'
-          : statusRes.data.firebaseAdminConfigured
-          ? 'firebase'
-          : 'unconfigured';
-        setAuthProviderMode(mode);
-
-        const saved =
-          typeof window !== 'undefined' ? sessionStorage.getItem('trusthire_dev_token') : null;
-        if (saved && mode === 'evaluation-boundary') {
-          setLocalDevToken(saved);
-          const meRes = await apiRequest<AuthUser>('/auth/me', { tokenOverride: saved });
-          if (!active) return;
-          setUser(meRes.data);
-          await refreshNotifications();
-        }
-      } catch {
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem('trusthire_dev_token');
-        }
-        if (active) setUser(null);
+        await refreshAuthStatus();
       } finally {
         if (active) setLoading(false);
       }
@@ -175,7 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [refreshNotifications]);
+  }, [refreshAuthStatus, refreshNotifications]);
 
   const loginWithEmail = async (email: string, password: string): Promise<AuthUser> => {
     const auth = getFirebaseAuth();
@@ -309,6 +320,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         unreadNotifications,
         authProviderMode,
+        authStatusError,
+        refreshAuthStatus,
         refreshUser,
         refreshNotifications,
         loginWithEmail,
