@@ -24,7 +24,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   unreadNotifications: number;
-  authProviderMode: 'firebase' | 'local-dev-boundary';
+  authProviderMode: 'firebase' | 'evaluation-boundary' | 'unconfigured';
   refreshUser: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<AuthUser>;
@@ -53,6 +53,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [localDevToken, setLocalDevToken] = useState<string | null>(null);
+  const [authProviderMode, setAuthProviderMode] = useState<
+    'firebase' | 'evaluation-boundary' | 'unconfigured'
+  >(
+    isFirebaseClientConfigured
+      ? 'firebase'
+      : isLocalDevAuthEnabled
+      ? 'evaluation-boundary'
+      : 'unconfigured'
+  );
 
   const getToken = useCallback(async (): Promise<string | null> => {
     const auth = getFirebaseAuth();
@@ -127,23 +136,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return () => unsub();
     }
 
-    // Local dev boundary session restore (ephemeral sessionStorage token only, role still loaded from PostgreSQL)
-    const saved = typeof window !== 'undefined' ? sessionStorage.getItem('trusthire_dev_token') : null;
-    if (saved && isLocalDevAuthEnabled) {
-      setLocalDevToken(saved);
-      apiRequest<AuthUser>('/auth/me', { tokenOverride: saved })
-        .then((res) => {
-          setUser(res.data);
-          return refreshNotifications();
-        })
-        .catch(() => {
+    let active = true;
+    const initBoundary = async () => {
+      try {
+        const statusRes = await apiRequest<{
+          firebaseAdminConfigured: boolean;
+          localDevBoundaryEnabled: boolean;
+          authMode: 'firebase' | 'evaluation-boundary' | 'unconfigured';
+        }>('/auth/status');
+        if (!active) return;
+        const mode = statusRes.data.localDevBoundaryEnabled
+          ? 'evaluation-boundary'
+          : statusRes.data.firebaseAdminConfigured
+          ? 'firebase'
+          : 'unconfigured';
+        setAuthProviderMode(mode);
+
+        const saved =
+          typeof window !== 'undefined' ? sessionStorage.getItem('trusthire_dev_token') : null;
+        if (saved && mode === 'evaluation-boundary') {
+          setLocalDevToken(saved);
+          const meRes = await apiRequest<AuthUser>('/auth/me', { tokenOverride: saved });
+          if (!active) return;
+          setUser(meRes.data);
+          await refreshNotifications();
+        }
+      } catch {
+        if (typeof window !== 'undefined') {
           sessionStorage.removeItem('trusthire_dev_token');
-          setUser(null);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
+        }
+        if (active) setUser(null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    initBoundary();
+    return () => {
+      active = false;
+    };
   }, [refreshNotifications]);
 
   const loginWithEmail = async (email: string, password: string): Promise<AuthUser> => {
@@ -277,7 +308,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         loading,
         unreadNotifications,
-        authProviderMode: isFirebaseClientConfigured ? 'firebase' : 'local-dev-boundary',
+        authProviderMode,
         refreshUser,
         refreshNotifications,
         loginWithEmail,

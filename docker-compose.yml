@@ -48,6 +48,8 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    environment:
+      BACKEND_API_URL: http://backend:4000/api
     ports:
       - "3000:3000"
 

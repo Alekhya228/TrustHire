@@ -31,6 +31,16 @@ export function createApp() {
           callback(null, true);
           return;
         }
+        // Match Render service slugs if Render appended a suffix (e.g. https://trusthire-web-abcd.onrender.com)
+        const matchesRenderPrefix = env.corsOrigins.some((allowed) => {
+          if (!allowed.endsWith('.onrender.com')) return false;
+          const prefix = allowed.replace(/\.onrender\.com$/, '');
+          return origin.startsWith(prefix) && origin.endsWith('.onrender.com');
+        });
+        if (matchesRenderPrefix) {
+          callback(null, true);
+          return;
+        }
         callback(new Error('Origin not allowed by CORS'));
       },
       credentials: true,

@@ -1,10 +1,25 @@
-function resolveApiBaseUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api').trim().replace(/\/+$/, '');
-  const withProto = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+export function getApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    return '/api';
+  }
+
+  const raw = (
+    process.env.BACKEND_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    'http://127.0.0.1:4000/api'
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  const withProto = /^https?:\/\//i.test(raw)
+    ? raw
+    : `${raw.startsWith('localhost') || raw.startsWith('127.0.0.1') ? 'http' : 'https'}://${
+        !raw.includes('.') && !raw.startsWith('localhost') ? `${raw}.onrender.com` : raw
+      }`;
   return withProto.endsWith('/api') ? withProto : `${withProto}/api`;
 }
 
-export const API_BASE_URL = resolveApiBaseUrl();
+export const API_BASE_URL = '/api';
 
 export interface ApiEnvelope<T> {
   success: boolean;
@@ -60,7 +75,7 @@ export async function apiRequest<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
+  const res = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     headers,
     cache: 'no-store',

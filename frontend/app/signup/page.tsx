@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ShieldCheck, UserPlus } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { isFirebaseClientConfigured, isLocalDevAuthEnabled } from '@/lib/firebase';
+import { isFirebaseClientConfigured } from '@/lib/firebase';
 import { AlertBanner, Button, Card, Input, Select } from '@/components/ui/primitives';
 
 const signupSchema = z.object({
@@ -24,7 +24,7 @@ type SignupValues = z.infer<typeof signupSchema>;
 
 export default function SignupPage() {
   const router = useRouter();
-  const { signupWithEmail, loginWithGoogle, loginLocalDevBoundary } = useAuth();
+  const { signupWithEmail, loginWithGoogle, loginLocalDevBoundary, authProviderMode } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -75,10 +75,11 @@ export default function SignupPage() {
         </div>
 
         {error ? <AlertBanner tone="error" message={error} className="mt-4" /> : null}
-        {isLocalDevAuthEnabled ? (
+        {!isFirebaseClientConfigured && authProviderMode === 'evaluation-boundary' ? (
           <AlertBanner
-            tone="info"
-            message="Local Dev Boundary Mode: new registrations create real PostgreSQL user records with strict RBAC roles."
+            tone="warning"
+            title="Evaluation Auth Boundary Active"
+            message="Firebase is not configured yet. New registrations create real PostgreSQL user records with strict RBAC roles via boundary tokens."
             className="mt-4"
           />
         ) : null}

@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ShieldCheck, Lock, Mail, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { isFirebaseClientConfigured, isLocalDevAuthEnabled } from '@/lib/firebase';
+import { isFirebaseClientConfigured } from '@/lib/firebase';
 import { AlertBanner, Button, Card, Input } from '@/components/ui/primitives';
 
 const loginSchema = z.object({
@@ -28,7 +28,7 @@ const SEEDED_DEV_ACCOUNTS = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const { loginWithEmail, loginWithGoogle, loginLocalDevBoundary } = useAuth();
+  const { loginWithEmail, loginWithGoogle, loginLocalDevBoundary, authProviderMode } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -85,11 +85,14 @@ export default function LoginPage() {
       const user = await loginLocalDevBoundary({ email });
       redirectAfterLogin(user.role);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Local dev login failed');
+      setError(err instanceof Error ? err.message : 'Evaluation boundary login failed');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const isBoundary = !isFirebaseClientConfigured && authProviderMode === 'evaluation-boundary';
+  const isUnconfigured = !isFirebaseClientConfigured && authProviderMode === 'unconfigured';
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-14rem)] max-w-md flex-col justify-center px-4 py-12">
@@ -106,11 +109,20 @@ export default function LoginPage() {
 
         {error ? <AlertBanner tone="error" message={error} className="mt-5" /> : null}
 
-        {isLocalDevAuthEnabled ? (
+        {isBoundary ? (
           <AlertBanner
             tone="warning"
-            title="Local Development Auth Boundary Active"
-            message="Firebase Web SDK variables are not set. Tokens are verified against PostgreSQL roles via the non-production local boundary."
+            title="Evaluation Auth Boundary Active"
+            message="Firebase credentials are not configured on this deployment. Accounts and PostgreSQL roles work via signed boundary tokens (password check skipped until Firebase keys are added)."
+            className="mt-4"
+          />
+        ) : null}
+
+        {isUnconfigured ? (
+          <AlertBanner
+            tone="warning"
+            title="Firebase Authentication Not Configured"
+            message="Add FIREBASE_* and NEXT_PUBLIC_FIREBASE_* environment variables (or set ENABLE_EVALUATION_AUTH_BOUNDARY=true on the API for evaluation mode)."
             className="mt-4"
           />
         ) : null}
@@ -172,10 +184,10 @@ export default function LoginPage() {
           </div>
         ) : null}
 
-        {isLocalDevAuthEnabled ? (
+        {isBoundary ? (
           <div className="mt-6 border-t border-slate-200 pt-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              QA Role Accounts (Local Boundary)
+              QA Role Accounts (Evaluation Boundary)
             </p>
             <div className="mt-2.5 grid gap-2">
               {SEEDED_DEV_ACCOUNTS.map((acc) => (

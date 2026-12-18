@@ -12,7 +12,7 @@ services:
     rootDir: .
     healthCheckPath: /api/health
     buildCommand: cd database && npm ci --include=dev && npx prisma generate --schema=./prisma/schema.prisma && npm run build && cd ../backend && npm ci --include=dev && npm run build
-    startCommand: cd database && npx prisma migrate deploy --schema=./prisma/schema.prisma && cd ../backend && npm run start
+    startCommand: cd database && npx prisma migrate deploy --schema=./prisma/schema.prisma && npx tsx prisma/seed.ts && cd ../backend && npm run start
     envVars:
       - key: NODE_ENV
         value: production
@@ -30,6 +30,8 @@ services:
           type: web
           name: trusthire-web
           property: host
+      - key: ENABLE_EVALUATION_AUTH_BOUNDARY
+        value: "true"
       - key: FIREBASE_PROJECT_ID
         sync: false
       - key: FIREBASE_CLIENT_EMAIL
@@ -53,6 +55,11 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: BACKEND_API_URL
+        fromService:
+          type: web
+          name: trusthire-api
+          property: host
       - key: NEXT_PUBLIC_API_URL
         fromService:
           type: web

@@ -114,10 +114,11 @@ cd frontend && npm run test:e2e
 
 ## Production Deployment
 
-1. **PostgreSQL**: Provision managed PostgreSQL (Neon, Supabase, RDS, or Railway) and set `DATABASE_URL`. Run `npx prisma migrate deploy --schema=./database/prisma/schema.prisma`.
-2. **Firebase Authentication**: Enable Email/Password and Google providers in Firebase Console; add Service Account credentials to backend env and Web SDK config to frontend env. Ensure `ENABLE_LOCAL_AUTH_MODE=false`.
-3. **Cloudinary**: Set `CLOUDINARY_*` environment variables so uploaded evidence is stored with `type: authenticated` and served strictly via short-lived signed URLs after RBAC checks.
-4. **Deploy Services**:
-   - **Backend (`backend/Dockerfile` or `render.yaml`)**: Deploy Express API on Render, Railway, or Fly.io with `NODE_ENV=production`.
-   - **Frontend (`frontend/Dockerfile` or Vercel)**: Deploy `frontend/` to Vercel with `NEXT_PUBLIC_API_URL` pointing to your deployed Express `/api` URL.
-   - **Docker Compose**: Run `docker compose up --build` for full containerized PostgreSQL + Express + Next.js deployment.
+1. **One-Click Render Blueprint (`render.yaml`)**:
+   - Provisions `trusthire-db` (PostgreSQL), `trusthire-api` (Express API), and `trusthire-web` (Next.js App Router with built-in same-origin `/api/[...path]` proxy to eliminate CORS issues).
+   - Runs `prisma migrate deploy` and idempotent `seed.ts` automatically on backend start.
+   - Until Firebase keys are supplied, `ENABLE_EVALUATION_AUTH_BOUNDARY=true` enables the clearly-labeled evaluation auth boundary; adding `FIREBASE_*` credentials automatically disables the boundary and switches to Firebase Admin SDK token verification.
+2. **PostgreSQL**: Provision managed PostgreSQL (Render, Neon, Supabase, RDS, or Railway) and set `DATABASE_URL`. Run `npx prisma migrate deploy --schema=./database/prisma/schema.prisma`.
+3. **Firebase Authentication**: Enable Email/Password and Google providers in Firebase Console; add Service Account credentials to backend env and Web SDK config to frontend env.
+4. **Cloudinary**: Set `CLOUDINARY_*` environment variables so uploaded evidence is stored with `type: authenticated` and served strictly via short-lived signed URLs after RBAC checks.
+5. **Docker Compose**: Run `docker compose up --build` for full containerized PostgreSQL + Express + Next.js deployment.

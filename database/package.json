@@ -17,11 +17,11 @@
     "@prisma/client": "^6.19.3",
     "prisma": "^6.19.3",
     "trusthire-monorepo": "file:..",
+    "tsx": "^4.19.3",
     "typescript": "^5.7.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",
-    "@electric-sql/pglite-socket": "^0.0.19",
-    "tsx": "^4.19.3"
+    "@electric-sql/pglite-socket": "^0.0.19"
   }
 }

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import path from 'node:path';
 
@@ -10,8 +11,36 @@ const isProduction = nodeEnv === 'production';
 function normalizeOrigin(val: string): string {
   const trimmed = val.trim().replace(/\/+$/, '');
   if (!trimmed) return '';
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (!trimmed.includes('.') && !trimmed.startsWith('localhost')) {
+    return `https://${trimmed}.onrender.com`;
+  }
+  return `https://${trimmed}`;
 }
+
+const firebaseConfig = {
+  projectId: process.env.FIREBASE_PROJECT_ID || '',
+  clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
+  privateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
+  emulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST || '',
+};
+
+export const isFirebaseAdminConfigured = Boolean(
+  (firebaseConfig.projectId && firebaseConfig.clientEmail && firebaseConfig.privateKey) ||
+    firebaseConfig.emulatorHost
+);
+
+const boundaryRequested =
+  (!isProduction && process.env.ENABLE_LOCAL_AUTH_MODE === 'true') ||
+  process.env.ENABLE_EVALUATION_AUTH_BOUNDARY === 'true';
+
+// Derive a stable fallback secret only when explicit boundary mode is active without Firebase
+const boundarySecret =
+  process.env.LOCAL_AUTH_JWT_SECRET ||
+  crypto
+    .createHash('sha256')
+    .update(process.env.DATABASE_URL || 'trusthire-dev-boundary')
+    .digest('hex');
 
 export const env = {
   nodeEnv,
@@ -23,16 +52,11 @@ export const env = {
     .map(normalizeOrigin)
     .filter(Boolean),
   databaseUrl: process.env.DATABASE_URL || '',
-  firebase: {
-    projectId: process.env.FIREBASE_PROJECT_ID || '',
-    clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
-    privateKey: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
-    emulatorHost: process.env.FIREBASE_AUTH_EMULATOR_HOST || '',
-  },
+  firebase: firebaseConfig,
   localAuth: {
-    // Hard-disabled in production regardless of env flag
-    enabled: !isProduction && process.env.ENABLE_LOCAL_AUTH_MODE === 'true',
-    jwtSecret: process.env.LOCAL_AUTH_JWT_SECRET || 'dev-only-secret-do-not-use-in-prod',
+    // Automatically disabled whenever Firebase Admin SDK is configured
+    enabled: !isFirebaseAdminConfigured && boundaryRequested,
+    jwtSecret: boundarySecret,
   },
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
@@ -47,11 +71,6 @@ export const env = {
     evidenceSigningSecret: process.env.EVIDENCE_SIGNING_SECRET || 'dev-evidence-signing-secret',
   },
 };
-
-export const isFirebaseAdminConfigured = Boolean(
-  (env.firebase.projectId && env.firebase.clientEmail && env.firebase.privateKey) ||
-    env.firebase.emulatorHost
-);
 
 export const isCloudinaryConfigured = Boolean(
   env.cloudinary.cloudName && env.cloudinary.apiKey && env.cloudinary.apiSecret

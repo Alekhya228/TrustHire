@@ -171,5 +171,10 @@ export async function getAuthStatus(_req: Request, res: Response) {
   return sendSuccess(res, {
     firebaseAdminConfigured: isFirebaseAdminConfigured,
     localDevBoundaryEnabled: env.localAuth.enabled && !isFirebaseAdminConfigured,
+    authMode: isFirebaseAdminConfigured
+      ? 'firebase'
+      : env.localAuth.enabled
+      ? 'evaluation-boundary'
+      : 'unconfigured',
   });
 }
